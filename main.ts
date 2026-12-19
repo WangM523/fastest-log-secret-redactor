@@ -33,7 +33,15 @@ const outName = name.slice(0, -3) + '.out';
 
 let text = fs.readFileSync(inDir + '/' + name, 'latin1');
 
-text = text.replace(/(?:sk|pk|mfk)_[-\w]{12,}/g, '[KEY]');
+// Fast path: the key regex can only match where a literal prefix occurs,
+// and indexOf's native scan beats the regex engine on key-free logs.
+if (
+  text.includes('sk_') ||
+  text.includes('pk_') ||
+  text.includes('mfk_')
+) {
+  text = text.replace(/(?:sk|pk|mfk)_[-\w]{12,}/g, '[KEY]');
+}
 
 // Email pass: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g -> [EMAIL]
 {
@@ -115,6 +123,9 @@ text = text.replace(/(?:sk|pk|mfk)_[-\w]{12,}/g, '[KEY]');
   }
 }
 
-text = text.replace(/\b(?:\d{4}[- ]?){3}\d{4}\b/g, '[CARD]');
+// Same fast path for cards: no digit, no possible match.
+if (/\d/.test(text)) {
+  text = text.replace(/\b(?:\d{4}[- ]?){3}\d{4}\b/g, '[CARD]');
+}
 
 fs.writeFileSync(outDir + '/' + outName, text, 'latin1');
